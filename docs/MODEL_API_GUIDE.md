@@ -24,13 +24,15 @@
 
 ## 2. 配置方式
 
-在仓库根目录或实验目录创建 `.env`（已加入 `.gitignore`，不要提交到 Git）：
+推荐把 `.env` 集中放在**仓库根目录**（`.gitignore` 的 `.*` 规则会忽略它，不要提交到 Git）。各实验的仓库内 `config.py` 通常用 `python-dotenv` 从模块所在目录向上查找 `.env`，因此根目录 `.env` 能被大多数实验直接读到；如果实验 README 明确要求放在实验目录，也可以放在实验目录。
 
 ```dotenv
 # 主模型：智谱 GLM-4.7-Flash
+# Key 申请：https://open.bigmodel.cn/ → 控制台/API Keys
 ZHIPU_API_KEY=your_zhipu_api_key_here
 
 # 可选：第二模型（多模型对比）
+# Key 申请：https://openrouter.ai/keys → Create Key
 OPENROUTER_API_KEY=your_openrouter_api_key_here
 OPENROUTER_MODEL=google/gemma-4-31b-it:free
 ```
