@@ -1,6 +1,6 @@
 # 《AI Agent》配套 Skills
 
-本书 10 章内容蒸馏为 22 个开发 skill。每个 skill 是一个按需触发的操作知识包：当你的开发任务匹配其触发条件时会被自动加载，提供该领域的决策框架、实践模式与书中实验代码的入口。
+仓库包含 23 个 skill：其中 22 个由本书 10 章内容蒸馏而来，另有 1 个 `agent-experiment` 用于按章节执行配套实验并产出报告。每个 skill 是一个按需触发的操作知识包：当你的开发任务匹配其触发条件时会被自动加载，提供该领域的决策框架、实践模式与书中实验代码的入口。
 
 ## 安装
 
@@ -43,6 +43,12 @@ for d in skills/*/; do ln -sfn "$(pwd)/${d%/}" ~/.claude/skills/"$(basename $d)"
 | `agent-evolution` | 从运行经验持续学习、自进化闭环 | ch9 | `chapter9/self-evolution-eval/`、`self-evolving-tools/` |
 | `multi-agent-design` | 单 Agent 还是多 Agent、协作拓扑 | ch10 | `chapter10/generative-agents/`、`parallel-web-research/` |
 | `loop-engineering` | Agent 过早宣称完成、设计验证器 | ch10 | `chapter5/paper-to-ppt/`、`video-edit/` |
+
+## 项目实验执行
+
+| Skill | 触发场景 | 配套文档 |
+|---|---|---|
+| `agent-experiment` | 按章节定位并运行配套实验、统一改用 `glm-4.7-flash` 调用模型、输出精简的 `EXPERIMENT_n-m_REPORT.md` | `docs/MODEL_API_GUIDE.md`、`chapterN/README.md`、`chapterN/<实验文件夹>/README.md` |
 
 ## 约定
 
