@@ -12,15 +12,17 @@
 | API Key 环境变量 | `ZHIPU_API_KEY` |
 | 费用 | 智谱开放平台免费调用（以[官方模型页](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.7-flash)为准） |
 
-- 免费模型可能遇到 `429` 限流或偶发超时，调用方应做**有限次**退避重试（如 3 次），失败就如实记录，不要无限重试。
+- 免费模型可能遇到 `429` 限流或偶发超时。实测智谱 `glm-4.7-flash` 多次返回 `429`（错误码 `1305`「该模型当前访问量过大」），约 30 秒内退避重试到第 4 次才成功。调用方应做**有限次**带等待的退避重试（如 5 次，间隔 5/10/15/20 秒），仍失败就如实记录，不要无限重试。
 - 需要多模型对比或 `glm-4.7-flash` 不可用时，第二模型统一使用 OpenRouter 免费模型；项目已原生支持：
 
 | 项目 | 值 |
 | --- | --- |
 | provider | `openrouter` |
-| model | `google/gemma-4-31b-it:free`（也可以是其他带 `:free` 且支持工具调用的模型） |
+| model | `nvidia/nemotron-3.5-lightning:free`（也可以是其他带 `:free` 且支持工具调用的模型） |
 | base_url | `https://openrouter.ai/api/v1` |
 | API Key 环境变量 | `OPENROUTER_API_KEY` |
+
+> OpenRouter 的免费模型共享上游池，容易临时 `429`。实测 `google/gemma-4-31b-it:free` 当时持续被上游限流，而 `nvidia/nemotron-3.5-lightning:free` 可正常调用并支持工具调用，因此默认用它；如遇限流可换其他带 `:free` 且支持 `tools` 的模型。
 
 ## 2. 配置方式
 
@@ -34,7 +36,7 @@ ZHIPU_API_KEY=your_zhipu_api_key_here
 # 可选：第二模型（多模型对比）
 # Key 申请：https://openrouter.ai/keys → Create Key
 OPENROUTER_API_KEY=your_openrouter_api_key_here
-OPENROUTER_MODEL=google/gemma-4-31b-it:free
+OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
 ```
 
 也可以直接 `export` 同名环境变量。**任何文档、报告、提交、日志里都不要出现 Key 的值**，只写环境变量名。
@@ -107,6 +109,8 @@ reasoning = getattr(message, "reasoning_content", None) or (
 
 执行工具后，按 OpenAI 协议把 `{"role": "tool", "tool_call_id": ..., "content": ...}` 追加回 `messages`，继续下一轮。实验 1-1 已验证 `glm-4.7-flash` 支持工具调用。
 
+**推理模型注意**：`glm-4.7-flash` 以及推荐的 OpenRouter 免费模型都会输出推理内容，推理 token 计入 `max_tokens`。实测 `max_tokens` 设为 64 或 32 时配额被推理 token 耗尽，`message.content` 为空；调到 512/1024 以上即可正常返回正文。实验建议 `max_tokens` 至少 1024（本项目实验常用 8192）。推理文本可从 `message.reasoning_content` 或 `message.model_extra["reasoning_content"]` 读取。
+
 **关于回退**：当 `ZHIPU_API_KEY` 缺失但 `OPENROUTER_API_KEY` 存在时，`resolve_backend` 会走 OpenRouter，并把 `using_openrouter` 置为 `True`。实验要保证用的是 `glm-4.7-flash` 时，必须检查这两个字段；不要把回退后的其他模型结果写成 `glm-4.7-flash` 的结果。
 
 ### 3.3 不使用 `agentbook` 的最小直连
@@ -134,7 +138,7 @@ resp = client.chat.completions.create(
 
 - 对比实验至少保留 **2 个模型**即可，不必凑齐 README 中列出的全部模型：
   - 主模型：`zhipu` / `glm-4.7-flash`
-  - 对照模型：`openrouter` / `google/gemma-4-31b-it:free`（或其他支持所需能力的 `:free` 模型）
+  - 对照模型：`openrouter` / `nvidia/nemotron-3.5-lightning:free`（或其他支持所需能力的 `:free` 模型）
 - 两组使用相同的提示词、工具定义、温度和任务设置；每组记录实际 `provider`、解析后的 `model` 以及是否 `using_openrouter`。
 
 ## 4. 适配已有实验
@@ -147,5 +151,9 @@ resp = client.chat.completions.create(
 
 ## 5. 验证记录
 
-- 2026-12-30：已验证共享注册表解析路径：`resolve_backend("zhipu", model="glm-4.7-flash")` 返回 `provider=zhipu`、`model=glm-4.7-flash`、`base_url=https://open.bigmodel.cn/api/paas/v4`、`using_openrouter=False`；从其他章节（`chapter2/context-compression`）通过 `LLM_PROVIDER=zhipu` + `MODEL_NAME=glm-4.7-flash` 也能直接解析到同一后端；未带 Key 请求智谱端点返回 401；用 OpenAI 客户端携带无效 Key 发真实请求返回 `AuthenticationError` 401（令牌已过期或验证不正确），证明请求路径和鉴权链路正常。真实 API 调用验证待在运行环境配置有效 `ZHIPU_API_KEY` 后补录。
+- 2026-12-31（真实 API 实测）：
+  - 智谱 `glm-4.7-flash`：普通对话成功返回 `4`，响应包含 `reasoning_content`（推理 token 125，总耗时约 1.9s）；带 `get_weather` 工具定义时成功返回 `tool_calls: get_weather`（约 2.6s）。测试期间多次出现 `429`（code `1305`「该模型当前访问量过大」），按退避策略第 4 次重试成功。
+  - OpenRouter `nvidia/nemotron-3.5-lightning:free`：普通对话成功返回 `4`（约 6.7s，`cost=0`），工具调用成功返回 `get_weather`（约 2.6s，`cost=0`）。`google/gemma-4-31b-it:free` 实测被上游共享池限流（429），故默认对照模型改为 `nvidia/nemotron-3.5-lightning:free`。
+  - Key 均从仓库根目录 `.env` 读取（`ZHIPU_API_KEY`、`OPENROUTER_API_KEY`），测试过程只输出 key 是否存在，不打印 key 值。
+- 2026-12-30（结构验证）：`resolve_backend("zhipu", model="glm-4.7-flash")` 返回 `provider=zhipu`、`model=glm-4.7-flash`、`base_url=https://open.bigmodel.cn/api/paas/v4`、`using_openrouter=False`；从其他章节（`chapter2/context-compression`）通过 `LLM_PROVIDER=zhipu` + `MODEL_NAME=glm-4.7-flash` 也能直接解析到同一后端。
 - 历史记录：`chapter1/context/EXPERIMENT_1_1_REPORT.md` 记录了 2026-12-28 使用 `--provider zhipu --model glm-4.7-flash` 完成实验 1-1 五组对照。

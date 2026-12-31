@@ -68,10 +68,11 @@ assert not backend.using_openrouter  # 防止缺 Key 时静默回退到 OpenRout
 client = OpenAI(api_key=backend.api_key, base_url=backend.base_url)
 ```
 
-- 多模型对比：主模型 `glm-4.7-flash`，第二模型用 OpenRouter 免费模型，例如 `--provider openrouter --model google/gemma-4-31b-it:free`（Key：`OPENROUTER_API_KEY`）。**对比保留 2 个模型即可**，不必凑齐 README 里的全部模型。
+- 多模型对比：主模型 `glm-4.7-flash`，第二模型用 OpenRouter 免费模型，默认 `--provider openrouter --model nvidia/nemotron-3.5-lightning:free`（Key：`OPENROUTER_API_KEY`；`google/gemma-4-31b-it:free` 等免费模型也可用，但共享池可能 429）。**对比保留 2 个模型即可**，不必凑齐 README 里的全部模型。
 - 若实验代码写死其他 provider/model，做**最小适配**：优先通过参数/环境变量切换；必要时加一个临时脚本或小改动，用 `resolve_backend` 或 OpenAI 兼容客户端直接调用 `glm-4.7-flash`。改动文件与临时脚本在报告中说明。
 - 若实验不需要调用模型（纯离线/确定性/本地计算），按文档直接运行，不要调用模型。
-- 免费模型可能 429/超时：做有限次退避重试（如 3 次），仍失败就如实记录。不要把 API Key 或原始敏感响应写入报告、日志或提交。
+- 免费模型可能 429/超时：实测 `glm-4.7-flash` 常返回 429（code 1305「当前访问量过大」），约 30 秒内退避重试到第 4 次成功；做有限次带等待的重试（如 5 次，间隔 5/10/15/20 秒），仍失败就如实记录。不要把 API Key 或原始敏感响应写入报告、日志或提交。
+- 推理模型会输出 `reasoning_content`，推理 token 计入 `max_tokens`；`max_tokens` 太小（如实测 64）会只消耗推理 token 而 `content` 为空。实验建议 `max_tokens` 至少 1024（常用 8192）。
 
 ## 第四步：执行实验
 
