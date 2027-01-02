@@ -79,7 +79,7 @@ client = OpenAI(api_key=backend.api_key, base_url=backend.base_url)
 1. 按实验 `README.md` 找到最简可运行入口和最小依赖；优先离线/无 Key 可跑的部分。
 2. 环境安装遵循实验 README 或项目约定（优先 `python -m pip install -e ".[chN]"`，或该实验的最小依赖集合）。不要改动与实验无关的文件。
 3. 资源不足或实现过于复杂时，允许缩减到基础实验：减少模型数量（对比至少保留 2 个）、减少样本/重复次数、跳过依赖外部服务或硬件的子项。只要能达到实验的基础教学目的即可。
-4. 运行中记录关键设置（模型、样本数、简化点、失败原因），但不要把每条命令和完整输出流水账搬进报告。
+4. 运行中记录关键设置（模型、样本数、简化点、失败原因），同时累计每次模型 API 响应的 `usage`（`prompt_tokens` / `completion_tokens` / `total_tokens`，有 `reasoning_tokens`、`cached_tokens` 时一并记录），按 provider/model 汇总；不要在最后凭印象估算。不要把每条命令和完整输出流水账搬进报告。
 5. 如果实验文档预期结果与 `glm-4.7-flash` 实际表现不一致，如实记录偏差，不强行凑结果。
 
 ## 第五步：输出实验报告
@@ -105,6 +105,13 @@ client = OpenAI(api_key=backend.api_key, base_url=backend.base_url)
 ## 结果及结果分析
 
 ## 结论
+
+## 实验开销（Token）
+
+- 执行开销（Agent 自身）：
+- 实验内第三方 API 调用开销：
+  - 调用次数：
+  - 按模型/供应商汇总：
 ```
 
 各部分写法：
@@ -114,6 +121,9 @@ client = OpenAI(api_key=backend.api_key, base_url=backend.base_url)
 - **步骤**：最小必要步骤和关键设置（模型、样本数、简化/改动），不逐条抄命令。
 - **结果及结果分析**：关键数据或现象 + 解释；可以用小表格；失败、偏差、未完成都写清楚。
 - **结论**：能否支持假设、与书中预期的差异、局限与后续建议。
+- **实验开销（Token）**：放在报告最后的附带信息，保持简短，不展开流水账：
+  - **执行开销（Agent 自身）**：指完成本次实验的编排 Agent 自身消耗的 token（定位文档、阅读、推理、写代码/脚本、写报告等）。若客户端/会话提供用量统计，记录输入/输出/总计及统计来源；若无法获取，如实写“无法获取”，不得估算或编造。
+  - **实验内第三方 API 调用开销**：指实验代码调用第三方模型 API（如智谱 `glm-4.7-flash`、OpenRouter 对照模型）消耗的 token 总量。必须来自每次 API 响应 `usage` 字段的实际累计，按 provider/model 列出调用次数与 prompt/completion/total（有 reasoning/cached token 时注明）；实验未调用模型则写 0。
 
 ## 常见陷阱
 
@@ -123,6 +133,7 @@ client = OpenAI(api_key=backend.api_key, base_url=backend.base_url)
 - 缺 `ZHIPU_API_KEY` 时被 `resolve_backend` 静默回退到 OpenRouter，报告里仍写成 `glm-4.7-flash` 的结果。
 - 多模型对比硬凑 README 的全部模型导致跑不完；其实保留 2 个模型即可。
 - 报告写成命令和输出流水账，或隐瞒失败/简化；或为了得到书中结论而修改结果。
+- 报告末尾不写 token 开销，或凭估算/编造 token 数，未按 API 响应 `usage` 实际汇总。
 - 实验开始前不确认资源与范围，跑到一半失败才报告。
 
 ## 配套文档
